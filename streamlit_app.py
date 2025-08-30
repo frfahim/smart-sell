@@ -20,7 +20,7 @@ load_dotenv()
 # Add project root to path
 sys.path.append(os.path.dirname(os.path.abspath(__file__)))
 
-from src.services.smart_sales_agent_v2 import SmartSalesAgent
+from src.services.smart_sales_agent import SmartSalesAgent
 
 # Page configuration
 st.set_page_config(
@@ -182,6 +182,16 @@ def display_products(products):
                 </div>
             </div>
             """, unsafe_allow_html=True)
+    
+    product_options = {f"{p['name']} (৳{p['price']})": p['id'] for p in products}
+    selected_products = st.multiselect(
+        "Select products to order:",
+        options=list(product_options.keys()),
+        key="selected_products_multiselect"
+    )
+    
+    if selected_products:
+        st.session_state.order_flow["selected_products"] = [product_options[p] for p in selected_products]
 
 # Display suggestions as clickable buttons
 def display_suggestions(suggestions):
@@ -337,88 +347,126 @@ def main():
     # Display conversation history
     with chat_container:
         for message in st.session_state.messages:
-            if message["role"] == "user":
-                st.markdown(f"""
-                <div class="chat-message user-message">
-                    <strong>You:</strong> {message["content"]}
-                </div>
-                """, unsafe_allow_html=True)
-            else:
-                st.markdown(f"""
-                <div class="chat-message bot-message">
-                    <strong>🤖 Smart-Sells:</strong> {message["content"]}
-                </div>
-                """, unsafe_allow_html=True)
-                
-                # Display products if available
+            with st.chat_message(message["role"]):
+                st.markdown(message["content"])
                 if "products" in message and message["products"]:
                     display_products(message["products"])
-                
-                # Display suggestions if available
                 if "suggestions" in message and message["suggestions"]:
-                    clicked_suggestion = display_suggestions(message["suggestions"])
-                    if clicked_suggestion:
-                        selected_message = clicked_suggestion
-    
+                    if suggestion := display_suggestions(message["suggestions"]):
+                        selected_message = suggestion
+
     # Message input
     message_input = st.chat_input("Type your message here... আপনার বার্তা এখানে লিখুন...")
-    
-    # Process message (from input or sidebar selection)
     user_message = selected_message or message_input
-    
+
+    # Conversational order flow state
+    if "order_flow" not in st.session_state:
+        st.session_state.order_flow = {
+            "active": False,
+            "selected_products": [],
+            "customer_info": {},
+            "order_created": False,
+            "order_number": None
+        }
+
+    # Detect order intent (simple example: user says 'order' or 'buy')
     if user_message and agent:
-        # Add user message to chat
-        st.session_state.messages.append({"role": "user", "content": user_message})
-        
-        # Process message with timing
-        start_time = time.time()
-        
-        with st.spinner("🤖 AI is thinking..."):
-            response_data = process_message(agent, user_message, language)
-        
-        response_time = time.time() - start_time
-        
-        if response_data:
-            # Add AI response to chat
-            ai_response = {
-                "role": "assistant",
-                "content": response_data["response"],
-                "products": response_data.get("products", []),
-                "suggestions": response_data.get("suggestions", []),
-                "intent": response_data.get("intent", {}),
-                "processing_method": response_data.get("processing_method", "unknown")
-            }
+        from src.services.order_service import OrderService
+        order_service = OrderService()
+        if any(word in user_message.lower() for word in ["order", "buy", "place order", "checkout"]):
+            # Start order flow
+            st.session_state.order_flow["active"] = True
+            st.session_state.messages.append({"role": "user", "content": user_message})
+            st.session_state.messages.append({"role": "assistant", "content": "Great! Please tell me your name, mobile number, and address to place your order."})
+            st.rerun()
+            return
+
+        # If order flow is active, extract info using LLM
+        if st.session_state.order_flow["active"] and not st.session_state.order_flow["order_created"]:
+            # Add user message to chat
+            st.session_state.messages.append({"role": "user", "content": user_message})
             
-            st.session_state.messages.append(ai_response)
+            # Use LLM to extract info
+            conversation = "\n".join([m["content"] for m in st.session_state.messages])
+            extracted_info = asyncio.run(agent.extract_customer_info(conversation))
             
-            # Update statistics
-            update_stats(response_data, response_time)
+            # Update customer info
+            if extracted_info:
+                import json
+                extracted_info = json.loads(json.dumps(extracted_info))
+                st.session_state.order_flow["customer_info"].update(**extracted_info)
+
+            info = st.session_state.order_flow["customer_info"]
             
-            # Show additional info
-            with st.expander("🔍 Response Details"):
-                col1, col2 = st.columns(2)
-                
-                with col1:
-                    st.json({
-                        "Intent": response_data.get("intent", {}),
-                        "Language": response_data.get("language", "unknown"),
-                        "Processing Method": response_data.get("processing_method", "unknown")
-                    })
-                
-                with col2:
-                    st.json({
-                        "Response Time": f"{response_time:.2f}s",
-                        "Products Found": len(response_data.get("products", [])),
-                        "Suggestions": len(response_data.get("suggestions", []))
-                    })
-                
-                if "token_usage" in response_data and response_data["token_usage"]:
-                    st.json({"Token Usage": response_data["token_usage"]})
+            # If all info present, create order
+            if all(k in info and info[k] for k in ["name", "mobile", "address"]):
+                # Get selected products from session (simulate for now)
+                selected_products = st.session_state.get("selected_products_multiselect", [], key="multi-select-2")
+                # If not found, fallback to order_flow
+                if not selected_products:
+                    selected_products = st.session_state.order_flow.get("selected_products", [])
+                # Create order in DB
+                order_number = order_service.create_order(
+                    customer_name=info["name"],
+                    customer_mobile=info["mobile"],
+                    customer_address=info["address"],
+                    product_ids=selected_products
+                )
+                st.session_state.order_flow["order_created"] = True
+                st.session_state.order_flow["order_number"] = order_number
+                st.session_state.messages.append({
+                    "role": "assistant",
+                    "content": f"✅ Order placed successfully!\nOrder Number: {order_number}\nName: {info['name']}\nMobile: {info['mobile']}\nAddress: {info['address']}"
+                })
+                st.rerun()
+                return
+            else:
+                # Ask for missing info
+                missing = [k for k in ["name", "mobile", "address"] if k not in info or not info[k]]
+                st.session_state.messages.append({
+                    "role": "assistant",
+                    "content": f"Please provide your {', '.join(missing)}."
+                })
+                st.rerun()
+                return
         
-        # Rerun to update the chat
-        st.rerun()
-    
-    elif not agent:
+        # Normal message processing
+        if not st.session_state.order_flow["active"]:
+            st.session_state.messages.append({"role": "user", "content": user_message})
+            start_time = time.time()
+            with st.spinner("🤖 AI is thinking..."):
+                response_data = process_message(agent, user_message, language)
+            response_time = time.time() - start_time
+            if response_data:
+                ai_response = {
+                    "role": "assistant",
+                    "content": response_data["response"],
+                    "products": response_data.get("products", []),
+                    "suggestions": response_data.get("suggestions", []),
+                    "intent": response_data.get("intent", {}),
+                    "processing_method": response_data.get("processing_method", "unknown")
+                }
+                st.session_state.messages.append(ai_response)
+                update_stats(response_data, response_time)
+                with st.expander("🔍 Response Details"):
+                    col1, col2 = st.columns(2)
+                    with col1:
+                        st.json({
+                            "Intent": response_data.get("intent", {}),
+                            "Language": response_data.get("language", "unknown"),
+                            "Processing Method": response_data.get("processing_method", "unknown")
+                        })
+                    with col2:
+                        st.json({
+                            "Response Time": f"{response_time:.2f}s",
+                            "Products Found": len(response_data.get("products", [])),
+                            "Suggestions": len(response_data.get("suggestions", []))
+                        })
+                    if "token_usage" in response_data and response_data["token_usage"]:
+                        st.json({"Token Usage": response_data["token_usage"]})
+                st.rerun()
+
+    if not agent:
         st.error("❌ AI Assistant is not available. Please check the logs.")
     
     # Footer

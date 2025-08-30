@@ -1,55 +1,48 @@
-## Hackathon Project: AI-Powered Shopping Automation
+# Smart-Sells: AI-Powered Shopping Automation
 
-### Project Summary
-Automate the regular shopping process using an AI-powered conversational agent. Customers interact via chat (simulated API for now), and the agent guides them through product search, selection, and order placement.
+## Introduction
+Smart-Sells is an AI-powered conversational assistant designed to automate and enhance the regular shopping experience. Customers interact with the system via chat, where the agent intelligently guides them through product discovery, selection, and order placement. The solution is built for modern sales teams and e-commerce businesses, supporting multilingual conversations and seamless integration with product and order management workflows.
 
-### Core Features
+## Tech Stack
+- **Python**
+- **LangChain** (LLM integration, conversational flows, semantic search)
+- **OpenAI** (LLM and embeddings)
+- **Streamlit** (interactive chat UI)
+- **FastAPI** (API endpoints for chat simulation and backend services)
+- **SQLite** (persistent storage for products, orders, and FAQs)
+- **ChromaDB** (vector database for semantic product and FAQ search)
+
+## Core Features
 1. **Conversational Interface**
-	- Simulate chat input via API (can be replaced with WhatsApp/Messenger webhook later).
-	- Natural language understanding for customer queries.
+   - Real-time chat with natural language understanding
+   - Multilingual support: English, Bengali, Banglish
 
 2. **Product Search & Recommendation**
-	- Search products by name, category, or description.
-	- Recommend products based on user preferences or previous interactions.
+   - Semantic search by name, category, or description
+   - Personalized recommendations based on user preferences and history
 
 3. **Product Selection**
-	- Add/remove products to a virtual cart.
-	- View cart summary.
+   - Add/remove products to a virtual cart
+   - View cart summary and product details (images, prices)
 
-4. **Product Details**
-	- Display product images and prices for richer interaction.
+4. **Order Placement**
+   - Conversational collection of customer details (name, address, contact)
+   - AI-guided checkout and confirmation
 
-5. **Order Placement**
-	- Collect customer details (name, address, contact).
-	- Confirm order and provide summary.
+5. **Order Confirmation**
+   - Simulate order placement and store in database
+   - Provide order summary and confirmation message
 
-6. **Order Confirmation**
-	- Simulate order placement (store in-memory or simple DB).
-	- Send confirmation message.
+6. **FAQ & Policy Handling**
+   - Automated responses to common queries (delivery, payment, refund, etc.)
+   - Vector search for business FAQs
 
-### Suggested Enhancements
-- Integrate payment simulation (mock, not real).
-- Add order history for returning customers.
-- Use LangChain tools for search, retrieval, and structured output.
-- Modularize code for easy extension (e.g., plug in real webhooks later).
+7. **Seller Tools**
+   - Track unanswered queries
+   - Dynamic intent tuning and prompt updates
 
-### Tech Stack
-- **Python** (main language)
-- **LangChain** (for LLM integration and conversational flows)
-- **FastAPI** (for simulating chat API endpoints)
-- **In-memory data structures** (for products, cart, orders; can use SQLite if time permits)
-- **Optional**: Simple front-end (Streamlit or basic HTML) for demo
+## Suggested Enhancements
+- Integrate payment simulation (mock)
+- Add order history for returning customers
+- Modular code structure for easy extension (e.g., real webhooks, external APIs)
 
-### Hackathon Strategy
-- Focus on end-to-end flow: chat → search → select → order → confirm.
-- Use mock data for products and customers (include images and prices).
-- Prioritize conversational UX and automation logic.
-- Leave integration points for future webhook/chat platform support.
-
-### GitHub Copilot Instruction
-Use GitHub Copilot to:
-- Generate boilerplate code for FastAPI endpoints and LangChain agents.
-- Suggest data models for products (with images and prices), cart, and orders.
-- Help with conversational flow logic and error handling.
-- Provide code completion and refactoring suggestions throughout the hackathon.
-# ...existing code...
