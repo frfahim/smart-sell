@@ -1,0 +1,1 @@
+# Smart-Sells Core Models
